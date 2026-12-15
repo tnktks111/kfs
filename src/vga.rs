@@ -5,6 +5,7 @@ pub use color::Color;
 
 use buffer::{BUFFER_HEIGHT, BUFFER_WIDTH, Buffer};
 use color::ColorCode;
+use core::fmt;
 
 pub struct Writer {
     row: usize,
@@ -61,5 +62,12 @@ impl Writer {
             self.row += 1;
         }
         self.col = 0;
+    }
+}
+
+impl fmt::Write for Writer {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        self.write_string(s);
+        Ok(())
     }
 }

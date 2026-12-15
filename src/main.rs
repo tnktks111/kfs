@@ -3,6 +3,7 @@
 
 mod vga;
 
+use core::fmt::Write;
 use core::panic::PanicInfo;
 
 #[unsafe(no_mangle)]
@@ -10,7 +11,11 @@ pub extern "C" fn kernel_main() -> ! {
     let mut writer = vga::Writer::new();
 
     writer.clear_screen();
-    writer.write_string("42\n");
+
+    writeln!(writer, "{}", 42).unwrap();
+    write!(writer, "value = ").unwrap();
+    writeln!(writer, "{}", 42).unwrap();
+    writeln!(writer, "address = {:#x}", 0xb8000usize).unwrap();
 
     loop {
         core::hint::spin_loop();
