@@ -83,3 +83,20 @@ impl fmt::Write for Writer {
         Ok(())
     }
 }
+
+#[macro_export]
+macro_rules! print {
+    ($($arg:tt)+) => {
+        $crate::vga::print(core::format_args!($($arg)+)).unwrap()
+    };
+}
+
+#[macro_export]
+macro_rules! println {
+    () => {
+        $crate::print!("\n")
+    };
+    ($($arg:tt)+) => {
+        $crate::print!("{}\n", core::format_args!($($arg)+))
+    };
+}
