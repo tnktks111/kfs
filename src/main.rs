@@ -22,13 +22,16 @@ pub extern "C" fn kernel_main() -> ! {
     let address = 0xb8000usize;
     println!("address = {address:#x}");
 
-    loop {
-        core::hint::spin_loop();
-    }
+    // loop {
+    //     core::hint::spin_loop();
+    // }
+    panic!("test panic at address {address:#x}");
 }
 
 #[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
+fn panic(info: &PanicInfo<'_>) -> ! {
+    vga::print_panic(format_args!("\n[KERNEL PANIC]\n{info}\n"));
+
     loop {
         core::hint::spin_loop();
     }

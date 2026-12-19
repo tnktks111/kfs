@@ -33,6 +33,14 @@ impl<T> SpinLock<T> {
         Guard { lock: self }
     }
 
+    pub(crate) fn try_lock(&self) -> Option<Guard<'_, T>> {
+        self.locked
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .ok()?;
+
+        Some(Guard { lock: self })
+    }
+
     fn unlock(&self) {
         self.locked.store(false, Ordering::Release);
     }

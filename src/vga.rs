@@ -19,6 +19,16 @@ pub(crate) fn print(args: fmt::Arguments<'_>) -> fmt::Result {
     WRITER.lock().write_fmt(args)
 }
 
+pub(crate) fn print_panic(args: fmt::Arguments<'_>) {
+    let Some(mut writer) = WRITER.try_lock() else {
+        return;
+    };
+
+    writer.set_color(Color::LightRed, Color::Black);
+
+    let _ = writer.write_fmt(args);
+}
+
 struct Writer {
     row: usize,
     col: usize,
