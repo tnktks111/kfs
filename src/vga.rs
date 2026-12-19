@@ -5,9 +5,21 @@ pub use color::Color;
 
 use buffer::{BUFFER_HEIGHT, BUFFER_WIDTH, Buffer};
 use color::ColorCode;
-use core::fmt;
 
-pub struct Writer {
+use crate::sync::SpinLock;
+use core::fmt::{self, Write};
+
+static WRITER: SpinLock<Writer> = SpinLock::new(Writer::new());
+
+pub(crate) fn clear_screen() {
+    WRITER.lock().clear_screen();
+}
+
+pub(crate) fn print(args: fmt::Arguments<'_>) -> fmt::Result {
+    WRITER.lock().write_fmt(args)
+}
+
+struct Writer {
     row: usize,
     col: usize,
     color: ColorCode,
@@ -15,7 +27,7 @@ pub struct Writer {
 }
 
 impl Writer {
-    pub fn new() -> Self {
+    const fn new() -> Self {
         Self {
             row: 0,
             col: 0,
@@ -24,7 +36,7 @@ impl Writer {
         }
     }
 
-    pub fn write_byte(&mut self, byte: u8) {
+    fn write_byte(&mut self, byte: u8) {
         let byte = match byte {
             b'\n' => return self.new_line(),
             0x20..=0x7e => byte,
@@ -39,19 +51,19 @@ impl Writer {
         self.col += 1;
     }
 
-    pub fn write_string(&mut self, s: &str) {
+    fn write_string(&mut self, s: &str) {
         for byte in s.bytes() {
             self.write_byte(byte);
         }
     }
 
-    pub fn clear_screen(&mut self) {
+    fn clear_screen(&mut self) {
         self.buffer.clear_buffer(self.color);
         self.row = 0;
         self.col = 0;
     }
 
-    pub fn set_color(&mut self, fg: Color, bg: Color) {
+    fn set_color(&mut self, fg: Color, bg: Color) {
         self.color = ColorCode::new(fg, bg);
     }
 

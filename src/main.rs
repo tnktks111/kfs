@@ -1,21 +1,23 @@
 #![no_std]
 #![no_main]
 
+mod sync;
 mod vga;
 
-use core::fmt::Write;
 use core::panic::PanicInfo;
+
+fn print_second_digit() {
+    vga::print(format_args!("{}\n", 2)).unwrap();
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kernel_main() -> ! {
-    let mut writer = vga::Writer::new();
+    vga::clear_screen();
 
-    writer.clear_screen();
+    vga::print(format_args!("{}", 4)).unwrap();
+    print_second_digit();
 
-    writeln!(writer, "{}", 42).unwrap();
-    write!(writer, "value = ").unwrap();
-    writeln!(writer, "{}", 42).unwrap();
-    writeln!(writer, "address = {:#x}", 0xb8000usize).unwrap();
+    vga::print(format_args!("address = {:#x}\n", 0xb8000usize)).unwrap();
 
     loop {
         core::hint::spin_loop();
