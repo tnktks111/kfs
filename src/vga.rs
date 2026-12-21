@@ -1,5 +1,7 @@
 mod buffer;
 mod color;
+mod crtc;
+mod cursor;
 
 pub use color::Color;
 
@@ -8,15 +10,23 @@ use color::ColorCode;
 
 use crate::sync::SpinLock;
 use core::fmt::{self, Write};
+use crtc::Crtc;
 
 static WRITER: SpinLock<Writer> = SpinLock::new(Writer::new());
+
+pub(crate) fn init() {
+    let mut writer = WRITER.lock();
+
+    writer.clear_screen();
+    cursor::enable(&mut writer.crtc);
+}
 
 pub(crate) fn clear_screen() {
     WRITER.lock().clear_screen();
 }
 
 pub(crate) fn print(args: fmt::Arguments<'_>) -> fmt::Result {
-    WRITER.lock().write_fmt(args)
+    WRITER.lock().print(args)
 }
 
 pub(crate) fn print_panic(args: fmt::Arguments<'_>) {
@@ -26,7 +36,7 @@ pub(crate) fn print_panic(args: fmt::Arguments<'_>) {
 
     writer.set_color(Color::LightRed, Color::Black);
 
-    let _ = writer.write_fmt(args);
+    let _ = writer.print(args);
 }
 
 struct Writer {
@@ -34,6 +44,7 @@ struct Writer {
     col: usize,
     color: ColorCode,
     buffer: Buffer,
+    crtc: Crtc,
 }
 
 impl Writer {
@@ -43,6 +54,7 @@ impl Writer {
             col: 0,
             color: ColorCode::new(Color::White, Color::Black),
             buffer: Buffer::new(),
+            crtc: Crtc::new(),
         }
     }
 
@@ -71,6 +83,7 @@ impl Writer {
         self.buffer.clear_buffer(self.color);
         self.row = 0;
         self.col = 0;
+        self.update_cursor();
     }
 
     fn set_color(&mut self, fg: Color, bg: Color) {
@@ -84,6 +97,19 @@ impl Writer {
             self.row += 1;
         }
         self.col = 0;
+    }
+
+    fn update_cursor(&mut self) {
+        let col = self.col.min(BUFFER_WIDTH - 1);
+        cursor::update(&mut self.crtc, self.row, col);
+    }
+
+    fn print(&mut self, args: fmt::Arguments<'_>) -> fmt::Result {
+        let result = self.write_fmt(args);
+
+        self.update_cursor();
+
+        result
     }
 }
 
