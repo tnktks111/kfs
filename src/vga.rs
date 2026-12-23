@@ -25,6 +25,10 @@ pub(crate) fn clear_screen() {
     WRITER.lock().clear_screen();
 }
 
+pub(crate) fn backspace() {
+    WRITER.lock().backspace();
+}
+
 pub(crate) fn print(args: fmt::Arguments<'_>) -> fmt::Result {
     WRITER.lock().print(args)
 }
@@ -110,6 +114,23 @@ impl Writer {
         self.update_cursor();
 
         result
+    }
+
+    fn backspace(&mut self) {
+        if self.col == 0 {
+            return;
+        }
+
+        self.col -= 1;
+
+        self.buffer.write_char(self.row, self.col, b' ', self.color);
+
+        if self.col == 0 && self.row > 0 {
+            self.row -= 1;
+            self.col = BUFFER_WIDTH;
+        }
+
+        self.update_cursor();
     }
 }
 
