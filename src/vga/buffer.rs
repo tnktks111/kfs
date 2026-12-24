@@ -8,9 +8,9 @@ const VGA_ADDRESS: usize = 0xB8000;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct ScreenChar {
-    ascii_char: u8,
-    color_code: ColorCode,
+pub(super) struct ScreenChar {
+    pub(super) ascii_char: u8,
+    pub(super) color_code: ColorCode,
 }
 
 pub(super) struct Buffer;
@@ -30,55 +30,11 @@ impl Buffer {
         ptr::without_provenance_mut(addr)
     }
 
-    pub(super) fn write_char(
-        &mut self,
-        row: usize,
-        col: usize,
-        ascii_char: u8,
-        color_code: ColorCode,
-    ) {
-        self.write(
-            row,
-            col,
-            ScreenChar {
-                ascii_char,
-                color_code,
-            },
-        );
-    }
-
-    fn write(&mut self, row: usize, col: usize, ch: ScreenChar) {
+    pub(super) fn write(&mut self, row: usize, col: usize, ch: ScreenChar) {
         let ptr = Self::cell_ptr(row, col);
 
         unsafe {
             ptr::write_volatile(ptr, ch);
         }
-    }
-
-    fn read(&self, row: usize, col: usize) -> ScreenChar {
-        let ptr = Self::cell_ptr(row, col);
-
-        unsafe { ptr::read_volatile(ptr) }
-    }
-
-    fn clear_row(&mut self, row: usize, color: ColorCode) {
-        for col in 0..BUFFER_WIDTH {
-            self.write_char(row, col, b' ', color);
-        }
-    }
-
-    pub(super) fn clear_buffer(&mut self, color: ColorCode) {
-        for row in 0..BUFFER_HEIGHT {
-            self.clear_row(row, color);
-        }
-    }
-
-    pub(super) fn scroll_up(&mut self, color: ColorCode) {
-        for row in 1..BUFFER_HEIGHT {
-            for col in 0..BUFFER_WIDTH {
-                self.write(row - 1, col, self.read(row, col));
-            }
-        }
-        self.clear_row(BUFFER_HEIGHT - 1, color);
     }
 }

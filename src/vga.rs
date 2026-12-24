@@ -1,12 +1,16 @@
 mod buffer;
 mod color;
+mod console;
 mod crtc;
 mod cursor;
+mod screen;
 
 pub use color::Color;
+pub(crate) use console::SCREEN_COUNT;
+pub(crate) const SCREEN_CELLS: usize = BUFFER_HEIGHT * BUFFER_WIDTH;
 
 use buffer::{BUFFER_HEIGHT, BUFFER_WIDTH, Buffer};
-use color::ColorCode;
+use console::ConsoleManager;
 
 use crate::sync::SpinLock;
 use core::fmt::{self, Write};
@@ -29,6 +33,14 @@ pub(crate) fn backspace() {
     WRITER.lock().backspace();
 }
 
+pub(crate) fn switch_to(index: usize) {
+    WRITER.lock().switch_to(index);
+}
+
+pub(crate) fn active_index() -> usize {
+    WRITER.lock().consoles.active_index()
+}
+
 pub(crate) fn print(args: fmt::Arguments<'_>) -> fmt::Result {
     WRITER.lock().print(args)
 }
@@ -44,9 +56,7 @@ pub(crate) fn print_panic(args: fmt::Arguments<'_>) {
 }
 
 struct Writer {
-    row: usize,
-    col: usize,
-    color: ColorCode,
+    consoles: ConsoleManager,
     buffer: Buffer,
     crtc: Crtc,
 }
@@ -54,90 +64,52 @@ struct Writer {
 impl Writer {
     const fn new() -> Self {
         Self {
-            row: 0,
-            col: 0,
-            color: ColorCode::new(Color::White, Color::Black),
+            consoles: ConsoleManager::new(),
             buffer: Buffer::new(),
             crtc: Crtc::new(),
         }
     }
 
-    fn write_byte(&mut self, byte: u8) {
-        let byte = match byte {
-            b'\n' => return self.new_line(),
-            0x20..=0x7e => byte,
-            _ => 0xfe,
-        };
-
-        if self.col >= BUFFER_WIDTH {
-            self.new_line();
-        }
-
-        self.buffer.write_char(self.row, self.col, byte, self.color);
-        self.col += 1;
-    }
-
-    fn write_string(&mut self, s: &str) {
-        for byte in s.bytes() {
-            self.write_byte(byte);
-        }
-    }
-
     fn clear_screen(&mut self) {
-        self.buffer.clear_buffer(self.color);
-        self.row = 0;
-        self.col = 0;
-        self.update_cursor();
+        self.consoles.current_mut().clear_screen();
+        self.refresh();
+    }
+
+    fn backspace(&mut self) {
+        self.consoles.current_mut().backspace();
+        self.refresh();
     }
 
     fn set_color(&mut self, fg: Color, bg: Color) {
-        self.color = ColorCode::new(fg, bg);
-    }
-
-    fn new_line(&mut self) {
-        if self.row == BUFFER_HEIGHT - 1 {
-            self.buffer.scroll_up(self.color);
-        } else {
-            self.row += 1;
-        }
-        self.col = 0;
-    }
-
-    fn update_cursor(&mut self) {
-        let col = self.col.min(BUFFER_WIDTH - 1);
-        cursor::update(&mut self.crtc, self.row, col);
+        self.consoles.current_mut().set_color(fg, bg);
     }
 
     fn print(&mut self, args: fmt::Arguments<'_>) -> fmt::Result {
-        let result = self.write_fmt(args);
+        let result = self.consoles.current_mut().write_fmt(args);
 
-        self.update_cursor();
+        self.refresh();
 
         result
     }
 
-    fn backspace(&mut self) {
-        if self.col == 0 {
-            return;
+    fn refresh(&mut self) {
+        let screen = self.consoles.current();
+
+        for (row, line) in screen.cells.iter().enumerate() {
+            for (col, &cell) in line.iter().enumerate() {
+                self.buffer.write(row, col, cell);
+            }
         }
 
-        self.col -= 1;
+        let col = screen.col.min(BUFFER_WIDTH - 1);
 
-        self.buffer.write_char(self.row, self.col, b' ', self.color);
-
-        if self.col == 0 && self.row > 0 {
-            self.row -= 1;
-            self.col = BUFFER_WIDTH;
-        }
-
-        self.update_cursor();
+        cursor::update(&mut self.crtc, screen.row, col);
     }
-}
 
-impl fmt::Write for Writer {
-    fn write_str(&mut self, s: &str) -> fmt::Result {
-        self.write_string(s);
-        Ok(())
+    fn switch_to(&mut self, index: usize) {
+        if self.consoles.select(index) {
+            self.refresh();
+        }
     }
 }
 
